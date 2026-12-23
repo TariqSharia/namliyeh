@@ -33,7 +33,7 @@ type Line = {
 
 type ItemInfo = { id: string; expiry_type: string; icon: string; name_en: string | null; name_ar: string | null };
 type StoreRow = { id: string; name_en: string | null; name_ar: string | null; nickname: string | null };
-type NeedRow = { item_id: string | null; name_en: string | null; name_ar: string | null; icon: string; free_text: string | null };
+type NeedRow = { item_id: string | null; name_en: string | null; name_ar: string | null; icon: string; free_text: string | null; quantity: number | null };
 type LastPrice = { item_id: string; unit_price: number; currency: string };
 
 export const PREFILL_KEY = 'buy-prefill';
@@ -102,7 +102,7 @@ export function Buy() {
 
   const lastPrice = (itemId: string) => lastPrices.find((p) => p.item_id === itemId && p.currency === currency);
 
-  function addItem(item: { id: string; name_en: string | null; name_ar: string | null; icon: string }) {
+  function addItem(item: { id: string; name_en: string | null; name_ar: string | null; icon: string }, quantity = 1) {
     setLines((ls) => {
       const existing = ls.find((l) => l.itemId === item.id);
       if (existing) return ls.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l));
@@ -115,7 +115,7 @@ export function Buy() {
           name: nameOf(item, lang),
           icon: item.icon,
           nameEn: item.name_en,
-          quantity: 1,
+          quantity,
           price: lp ? toPlain(lp.unit_price, currency) : '',
           expiryType: info.get(item.id)?.expiry_type ?? 'none',
           printedExpiry: ''
@@ -283,9 +283,16 @@ export function Buy() {
           </h2>
           <div className="chips">
             {needTiles.map((n) => (
-              <button key={n.item_id} className="chip from-list" onClick={() => addItem({ id: n.item_id!, name_en: n.name_en, name_ar: n.name_ar, icon: n.icon })}>
+              <button
+                key={n.item_id}
+                className="chip from-list"
+                onClick={() => addItem({ id: n.item_id!, name_en: n.name_en, name_ar: n.name_ar, icon: n.icon }, n.quantity ?? 1)}
+                title={n.free_text ?? undefined}
+              >
                 <ItemArt nameEn={n.name_en} icon={n.icon} name={nameOf(n, lang)} size={32} />
                 {nameOf(n, lang)}
+                {(n.quantity ?? 0) > 1 && <span className="chip-qty">×{numberFmt(n.quantity!, lang)}</span>}
+                {n.free_text && <span className="chip-note">{n.free_text}</span>}
               </button>
             ))}
           </div>

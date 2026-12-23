@@ -66,7 +66,7 @@ export const IN_STOCK = /* sql */ `
 export const NEED_TO_BUY = /* sql */ `
   WITH s AS (${ITEMS_WITH_STOCK})
   SELECT 'auto' AS source, NULL AS entry_id, s.id AS item_id, s.name_en, s.name_ar, s.icon,
-         s.top_category_id, s.stock, s.min_quantity, s.current_level, s.tracking_mode, NULL AS free_text
+         s.top_category_id, s.stock, s.min_quantity, s.current_level, s.tracking_mode, NULL AS free_text, NULL AS quantity
   FROM s
   WHERE s.household_item_id IS NOT NULL AND (
         (s.tracking_mode = 'counted' AND s.min_quantity > 0 AND s.stock < s.min_quantity)
@@ -76,7 +76,7 @@ export const NEED_TO_BUY = /* sql */ `
                      WHERE e.household_id = ?1 AND e.item_id IS NOT NULL AND e.deleted_at IS NULL AND e.done = 0)
   UNION ALL
   SELECT 'manual', e.id, e.item_id, s.name_en, s.name_ar, COALESCE(s.icon, '📝'),
-         s.top_category_id, s.stock, s.min_quantity, s.current_level, s.tracking_mode, e.free_text
+         s.top_category_id, s.stock, s.min_quantity, s.current_level, s.tracking_mode, e.free_text, e.quantity
   FROM shopping_list_entries e
   LEFT JOIN s ON s.id = e.item_id
   WHERE e.household_id = ?1 AND e.deleted_at IS NULL AND e.done = 0

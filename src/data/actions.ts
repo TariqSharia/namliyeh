@@ -415,12 +415,26 @@ export async function addLabel(ctx: Ctx, name: string): Promise<void> {
 // Shopping list
 // ---------------------------------------------------------------------------
 
-export async function addToList(ctx: Ctx, entry: { itemId?: string; freeText?: string }): Promise<void> {
+/**
+ * Put something on the shopping list. For a catalog item, freeText holds the details ("Almarai,
+ * 2 litres"); for anything else it is the thing itself ("batteries"). quantity: how many to buy.
+ */
+export async function addToList(ctx: Ctx, entry: { itemId?: string; freeText?: string; quantity?: number | null }): Promise<void> {
   await db.execute(
-    `INSERT INTO shopping_list_entries (id, household_id, item_id, free_text, added_by, done, created_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?)`,
-    [newId(), ctx.householdId, entry.itemId ?? null, entry.freeText?.trim() || null, ctx.userId, now()]
+    `INSERT INTO shopping_list_entries (id, household_id, item_id, free_text, quantity, added_by, done, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+    [newId(), ctx.householdId, entry.itemId ?? null, entry.freeText?.trim() || null, entry.quantity ?? null, ctx.userId, now()]
   );
+}
+
+/** Change how many, or the details, of something already on the list. */
+export async function updateListEntry(ctx: Ctx, entryId: string, change: { freeText: string | null; quantity: number | null }): Promise<void> {
+  await db.execute(`UPDATE shopping_list_entries SET free_text = ?, quantity = ? WHERE id = ? AND household_id = ?`, [
+    change.freeText?.trim() || null,
+    change.quantity,
+    entryId,
+    ctx.householdId
+  ]);
 }
 
 export async function removeFromList(ctx: Ctx, entryId: string): Promise<void> {

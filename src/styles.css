@@ -1948,3 +1948,58 @@ input[aria-invalid='true'] {
 .barcode-guesses {
   margin-block-end: 8px;
 }
+
+/* ---------- To buy: how many and which one ---------- */
+
+.need-qty {
+  flex: none;
+  min-inline-size: 44px;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--olive);
+}
+
+/* Details someone wrote ("Almarai, 2 litres") read as information, not as a grey hint. */
+.row-sub.need-details {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.need-details-form {
+  display: grid;
+  gap: 16px;
+}
+
+.need-details-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.need-details-form .field {
+  display: grid;
+  gap: 8px;
+}
+
+.need-details-form .stepper {
+  justify-self: start;
+}
+
+.chip-qty {
+  font-family: var(--heading);
+  font-weight: 700;
+  color: var(--olive);
+}
+
+/* "Almarai, 2 litres" under the name on a from-the-list chip, so the shopper sees which one. */
+.chip-note {
+  max-inline-size: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
