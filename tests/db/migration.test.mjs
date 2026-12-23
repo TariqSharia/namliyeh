@@ -326,3 +326,47 @@ test('a barcode taught by one home is known to every home, and points only at vi
     await db.exec('reset role;');
   }
 });
+
+test('meal plans stay inside their home, and an ingredient cannot hang on another home’s dish', async () => {
+  const db = await freshDb();
+  await addUser(db, TARIQ, 'tariq');
+  await addUser(db, STRANGER, 'stranger');
+  const hh = await as(db, TARIQ, async () => (await db.query(`select public.create_household('بيتنا', 'ILS', 'ar') as id`)).rows[0].id);
+  const other = await as(db, STRANGER, async () => (await db.query(`select public.create_household('Other', 'ILS', 'en') as id`)).rows[0].id);
+  const rice = (await db.query(`select id from public.items where name_en = 'Long-grain rice'`)).rows[0].id;
+
+  const meal = await as(db, TARIQ, async () => {
+    const m = await db.query(`insert into public.meals (household_id, name, created_by) values ($1, 'مقلوبة', $2) returning id`, [hh, TARIQ]);
+    await db.query(
+      `insert into public.meal_ingredients (household_id, meal_id, item_id, quantity, unit) values ($1, $2, $3, 3, 'cup')`,
+      [hh, m.rows[0].id, rice]
+    );
+    await db.query(`insert into public.meal_plan_entries (household_id, meal_id, day, added_by) values ($1, $2, '2026-12-22', $3)`, [
+      hh,
+      m.rows[0].id,
+      TARIQ
+    ]);
+    // A unit outside the list is refused.
+    await assert.rejects(
+      db.query(`insert into public.meal_ingredients (household_id, meal_id, free_text, unit) values ($1, $2, 'ملح', 'bucket')`, [hh, m.rows[0].id])
+    );
+    return m.rows[0].id;
+  });
+
+  await as(db, STRANGER, async () => {
+    for (const table of ['meals', 'meal_ingredients', 'meal_plan_entries']) {
+      const r = await db.query(`select * from public.${table} where household_id = $1`, [hh]);
+      assert.equal(r.rows.length, 0, table);
+    }
+    // Their own home's id on a row that points at Tariq's dish: refused by the trigger.
+    await assert.rejects(
+      db.query(`insert into public.meal_plan_entries (household_id, meal_id, day) values ($1, $2, '2026-12-23')`, [other, meal])
+    );
+    await assert.rejects(db.query(`insert into public.meal_ingredients (household_id, meal_id, free_text) values ($1, $2, 'x')`, [other, meal]));
+  });
+
+  // Nobody hard-deletes.
+  await as(db, TARIQ, async () => {
+    await assert.rejects(db.query(`delete from public.meals where id = $1`, [meal]));
+  });
+});

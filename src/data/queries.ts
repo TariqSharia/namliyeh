@@ -190,3 +190,51 @@ export const MONTH_TRANSACTIONS = /* sql */ `
   WHERE t.household_id = ?1 AND t.deleted_at IS NULL AND t.date >= ?2 AND t.date < ?3
   ORDER BY t.date DESC, t.created_at DESC
 `;
+
+// ---------------------------------------------------------------------------
+// Meal plan
+// ---------------------------------------------------------------------------
+
+/** Planned meals from ?2 (inclusive) to ?3 (exclusive), with who added them. ?1 household. */
+export const PLANNED_MEALS = /* sql */ `
+  SELECT e.id, e.day, e.meal_id, m.name, e.added_by, hm.display_name AS added_by_name,
+         (SELECT COUNT(*) FROM meal_ingredients mi
+          WHERE mi.meal_id = e.meal_id AND mi.deleted_at IS NULL AND COALESCE(mi.excluded, 0) = 0) AS ingredient_count
+  FROM meal_plan_entries e
+  JOIN meals m ON m.id = e.meal_id
+  LEFT JOIN household_members hm ON hm.user_id = e.added_by AND hm.household_id = e.household_id
+  WHERE e.household_id = ?1 AND e.deleted_at IS NULL AND e.day >= ?2 AND e.day < ?3
+  ORDER BY e.day, e.created_at
+`;
+
+/** One planned meal. ?1 household, ?2 entry id. */
+export const PLANNED_MEAL = /* sql */ `
+  SELECT e.id, e.day, e.meal_id, m.name
+  FROM meal_plan_entries e
+  JOIN meals m ON m.id = e.meal_id
+  WHERE e.household_id = ?1 AND e.id = ?2 AND e.deleted_at IS NULL
+`;
+
+/** The home's dishes, the most recently planned first, for "which meal?". ?1 household. */
+export const MY_MEALS = /* sql */ `
+  SELECT m.id, m.name,
+         (SELECT COUNT(*) FROM meal_ingredients mi WHERE mi.meal_id = m.id AND mi.deleted_at IS NULL) AS ingredient_count,
+         (SELECT MAX(e.day) FROM meal_plan_entries e WHERE e.meal_id = m.id AND e.deleted_at IS NULL) AS last_day
+  FROM meals m
+  WHERE m.household_id = ?1 AND m.deleted_at IS NULL
+  ORDER BY last_day IS NULL, last_day DESC, m.name
+`;
+
+/**
+ * A dish's ingredients with what is at home now. ?1 household, ?2 meal id.
+ * Typed-in ingredients (spices, "a little salt") have no stock: the app says it does not track them.
+ */
+export const MEAL_INGREDIENTS = /* sql */ `
+  WITH s AS (${ITEMS_WITH_STOCK})
+  SELECT mi.id, mi.meal_id, mi.item_id, mi.free_text, mi.quantity, mi.unit, COALESCE(mi.excluded, 0) AS excluded,
+         s.name_en, s.name_ar, s.icon, s.tracking_mode, s.stock, s.current_level
+  FROM meal_ingredients mi
+  LEFT JOIN s ON s.id = mi.item_id
+  WHERE mi.household_id = ?1 AND mi.meal_id = ?2 AND mi.deleted_at IS NULL
+  ORDER BY mi.sort_order, mi.created_at
+`;

@@ -1,6 +1,6 @@
 // Preview mode (only when built with VITE_DEMO=1): a sample home stored on this device only,
 // never connected to the internet. Used to look at the screens before accounts exist.
-import { recordPurchase, setLevel, addToList, takeFromStock } from './data/actions';
+import { recordPurchase, setLevel, addToList, takeFromStock, planMeal, addMealIngredient } from './data/actions';
 import { addDays, today } from './data/dates';
 import { db } from './data/db';
 
@@ -113,6 +113,18 @@ export async function seedDemo(): Promise<void> {
   await takeFromStock(ctx, 'i-eggs', 1);
   await setLevel(ctx, 'i-dish', 'low');
   await addToList(ctx, { freeText: 'بطاريات' });
+  // A few planned meals around today, one with ingredients.
+  const plan: [number, string][] = [[-3, 'مجدرة'], [-1, 'ملوخية'], [0, 'مقلوبة'], [1, 'منسف'], [3, 'شوربة عدس'], [4, 'مسخن'], [7, 'محشي'], [9, 'مقلوبة']];
+  let maqluba = '';
+  for (const [offset, name] of plan) {
+    const id = await planMeal(ctx, addDays(today(), offset), maqluba && name === 'مقلوبة' ? { mealId: maqluba } : { name });
+    if (name === 'مقلوبة' && !maqluba) maqluba = (await db.get<{ meal_id: string }>(`SELECT meal_id FROM meal_plan_entries WHERE id = ?`, [id])).meal_id;
+  }
+  await addMealIngredient(ctx, maqluba, { itemId: 'i-rice2', quantity: 3, unit: 'cup' });
+  await addMealIngredient(ctx, maqluba, { itemId: 'i-tomato', quantity: 3, unit: 'piece' });
+  await addMealIngredient(ctx, maqluba, { itemId: 'i-labneh', quantity: 1, unit: 'kg' });
+  await addMealIngredient(ctx, maqluba, { freeText: 'دجاج', quantity: 1, unit: 'piece' });
+  await addMealIngredient(ctx, maqluba, { freeText: 'بهارات مقلوبة', quantity: 2, unit: 'spoon' });
   await db.execute(
     `INSERT INTO transactions (id, household_id, type, amount, currency, rate_to_main, amount_main, date, money_category_id, user_id, created_at)
      VALUES (?, ?, 'income', 650000, 'ILS', 1, 650000, ?, 'mc-راتب', ?, ?)`,

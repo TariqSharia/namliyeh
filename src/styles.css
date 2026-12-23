@@ -1155,7 +1155,7 @@ input[type='checkbox'][role='switch']:checked::after {
   inset-block-end: 0;
   z-index: 7;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   block-size: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding-block-end: env(safe-area-inset-bottom);
   background: var(--surface);
@@ -2002,4 +2002,238 @@ input[aria-invalid='true'] {
   font-weight: 400;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* ---------- Meal plan ---------- */
+
+.cal {
+  padding: 8px 6px 6px;
+  margin-block-end: 12px;
+}
+
+.cal-head,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.cal-head {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding-block-end: 4px;
+}
+
+.cal-day {
+  min-block-size: 64px;
+  padding: 4px 2px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  min-inline-size: 0;
+}
+
+.cal-day.has {
+  border-style: solid;
+  background: var(--surface);
+}
+
+.cal-day.outside {
+  border-color: transparent;
+  opacity: 0.45;
+}
+
+.cal-day.past .cal-num,
+.cal-day.past .cal-meal {
+  color: var(--muted);
+}
+
+.cal-day.today {
+  border: 2px solid var(--olive);
+  background: var(--olive-soft);
+}
+
+.cal-day.on:not(.today) {
+  border: 2px solid var(--saffron);
+  background: var(--saffron-soft);
+}
+
+.cal-num {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cal-meal {
+  max-inline-size: 100%;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--olive);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.cal-more {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.day-card {
+  display: grid;
+  gap: 8px;
+}
+
+.day-title {
+  font-family: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.day-meal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 60px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--olive-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.day-meal-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.meal-date {
+  margin: -4px 0 10px;
+  color: var(--muted);
+}
+
+.meal-actions {
+  margin-block-end: 14px;
+}
+
+.meal-actions .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meal-ing-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.meal-ing-head .hint {
+  font-size: 0.85rem;
+}
+
+.meal-ing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 6px 12px 12px;
+  padding-inline: 12px 6px;
+}
+
+.meal-ing.skipped {
+  background: var(--paper);
+}
+
+.meal-ing.skipped .item-art,
+.meal-ing.skipped .row-title {
+  opacity: 0.55;
+}
+
+.meal-ing-top,
+.meal-ing-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meal-ing-bottom {
+  padding-inline-end: 6px;
+}
+
+.row-sub.ok {
+  color: var(--olive);
+}
+
+.chip.small {
+  min-block-size: 44px;
+  padding: 4px 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.meal-amount {
+  inline-size: 4.2em;
+  min-block-size: 44px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.meal-unit {
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.meal-ing-space {
+  flex: 1;
+}
+
+.btn.to-list {
+  border: 1.5px solid var(--saffron);
+  background: var(--saffron-soft);
+  color: var(--saffron-ink);
+  gap: 4px;
+}
+
+.on-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--olive-soft);
+  color: var(--olive);
+  font-weight: 600;
+}
+
+.meal-ing-empty {
+  padding: 14px;
+}
+
+.row-main.add-ing {
+  justify-content: center;
+  gap: 8px;
+  color: var(--olive);
+  font-weight: 600;
+}
+
+.meal-remove {
+  margin-block-start: 16px;
 }

@@ -419,12 +419,14 @@ export async function addLabel(ctx: Ctx, name: string): Promise<void> {
  * Put something on the shopping list. For a catalog item, freeText holds the details ("Almarai,
  * 2 litres"); for anything else it is the thing itself ("batteries"). quantity: how many to buy.
  */
-export async function addToList(ctx: Ctx, entry: { itemId?: string; freeText?: string; quantity?: number | null }): Promise<void> {
+export async function addToList(ctx: Ctx, entry: { itemId?: string; freeText?: string; quantity?: number | null }): Promise<string> {
+  const id = newId();
   await db.execute(
     `INSERT INTO shopping_list_entries (id, household_id, item_id, free_text, quantity, added_by, done, created_at)
      VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-    [newId(), ctx.householdId, entry.itemId ?? null, entry.freeText?.trim() || null, entry.quantity ?? null, ctx.userId, now()]
+    [id, ctx.householdId, entry.itemId ?? null, entry.freeText?.trim() || null, entry.quantity ?? null, ctx.userId, now()]
   );
+  return id;
 }
 
 /** Change how many, or the details, of something already on the list. */
@@ -439,6 +441,169 @@ export async function updateListEntry(ctx: Ctx, entryId: string, change: { freeT
 
 export async function removeFromList(ctx: Ctx, entryId: string): Promise<void> {
   await db.execute(`UPDATE shopping_list_entries SET deleted_at = ? WHERE id = ? AND household_id = ?`, [now(), entryId, ctx.householdId]);
+}
+
+// ---------------------------------------------------------------------------
+// Meal plan. A dish has one ingredient list per home, the last one entered: editing an
+// ingredient on any day changes the dish, so next time it fills in the same way.
+// ---------------------------------------------------------------------------
+
+export type MealUnit = 'piece' | 'kg' | 'g' | 'cup' | 'spoon' | 'litre' | 'can' | 'pack';
+export const MEAL_UNITS: MealUnit[] = ['piece', 'kg', 'g', 'cup', 'spoon', 'litre', 'can', 'pack'];
+
+/** An existing dish, or a new name (a new dish is made). */
+export type MealChoice = { mealId: string } | { name: string };
+
+async function mealIdFor(tx: Transaction, ctx: Ctx, choice: MealChoice): Promise<string> {
+  if ('mealId' in choice) return choice.mealId;
+  const name = choice.name.trim().slice(0, 80);
+  if (!name) throw new Error('empty meal name');
+  const id = newId();
+  await tx.execute(`INSERT INTO meals (id, household_id, name, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`, [
+    id,
+    ctx.householdId,
+    name,
+    ctx.userId,
+    now(),
+    now()
+  ]);
+  return id;
+}
+
+/** Put a meal on a day. Returns the plan entry's id. */
+export async function planMeal(ctx: Ctx, day: string, choice: MealChoice): Promise<string> {
+  const id = newId();
+  await db.writeTransaction(async (tx) => {
+    const mealId = await mealIdFor(tx, ctx, choice);
+    await tx.execute(
+      `INSERT INTO meal_plan_entries (id, household_id, meal_id, day, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, ctx.householdId, mealId, day, ctx.userId, now(), now()]
+    );
+  });
+  return id;
+}
+
+/** "Make something else": the day keeps its place, the dish changes. Returns the previous dish for undo. */
+export async function changePlannedMeal(ctx: Ctx, entryId: string, choice: MealChoice): Promise<string | null> {
+  let previous: string | null = null;
+  await db.writeTransaction(async (tx) => {
+    previous = (await tx.getOptional<{ meal_id: string }>(`SELECT meal_id FROM meal_plan_entries WHERE id = ?`, [entryId]))?.meal_id ?? null;
+    const mealId = await mealIdFor(tx, ctx, choice);
+    await tx.execute(`UPDATE meal_plan_entries SET meal_id = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [
+      mealId,
+      now(),
+      entryId,
+      ctx.householdId
+    ]);
+  });
+  return previous;
+}
+
+/** Move one meal to another day. Returns the day it was on, for undo. */
+export async function movePlannedMeal(ctx: Ctx, entryId: string, day: string): Promise<string | null> {
+  let previous: string | null = null;
+  await db.writeTransaction(async (tx) => {
+    previous = (await tx.getOptional<{ day: string }>(`SELECT day FROM meal_plan_entries WHERE id = ?`, [entryId]))?.day ?? null;
+    await tx.execute(`UPDATE meal_plan_entries SET day = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [day, now(), entryId, ctx.householdId]);
+  });
+  return previous;
+}
+
+/**
+ * Swap days: this meal goes to `day`, and whatever was planned on `day` comes to this meal's day.
+ * Returns the moves made, so undo can put everything back.
+ */
+export async function swapPlannedMeal(ctx: Ctx, entryId: string, day: string): Promise<{ id: string; day: string }[]> {
+  const moves: { id: string; day: string }[] = [];
+  await db.writeTransaction(async (tx) => {
+    const mine = await tx.getOptional<{ day: string }>(`SELECT day FROM meal_plan_entries WHERE id = ? AND household_id = ?`, [entryId, ctx.householdId]);
+    if (!mine || mine.day === day) return;
+    const others = await tx.getAll<{ id: string }>(
+      `SELECT id FROM meal_plan_entries WHERE household_id = ? AND day = ? AND deleted_at IS NULL`,
+      [ctx.householdId, day]
+    );
+    for (const o of others) {
+      await tx.execute(`UPDATE meal_plan_entries SET day = ?, updated_at = ? WHERE id = ?`, [mine.day, now(), o.id]);
+      moves.push({ id: o.id, day });
+    }
+    await tx.execute(`UPDATE meal_plan_entries SET day = ?, updated_at = ? WHERE id = ?`, [day, now(), entryId]);
+    moves.push({ id: entryId, day: mine.day });
+  });
+  return moves;
+}
+
+/** Puts meals back on the days they were on (undo for move and swap). */
+export async function restorePlannedDays(ctx: Ctx, moves: { id: string; day: string }[]): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    for (const m of moves) {
+      await tx.execute(`UPDATE meal_plan_entries SET day = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [m.day, now(), m.id, ctx.householdId]);
+    }
+  });
+}
+
+/** Take a meal off the calendar (the dish and its ingredients stay for next time). */
+export async function setPlannedMealDeleted(ctx: Ctx, entryId: string, deleted: boolean): Promise<void> {
+  await db.execute(`UPDATE meal_plan_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [
+    deleted ? now() : null,
+    now(),
+    entryId,
+    ctx.householdId
+  ]);
+}
+
+export async function addMealIngredient(
+  ctx: Ctx,
+  mealId: string,
+  input: { itemId?: string; freeText?: string; quantity?: number | null; unit?: MealUnit | null }
+): Promise<string> {
+  const id = newId();
+  await db.writeTransaction(async (tx) => {
+    const last = await tx.getOptional<{ n: number | null }>(
+      `SELECT MAX(sort_order) AS n FROM meal_ingredients WHERE meal_id = ? AND deleted_at IS NULL`,
+      [mealId]
+    );
+    await tx.execute(
+      `INSERT INTO meal_ingredients (id, household_id, meal_id, item_id, free_text, quantity, unit, excluded, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+      [
+        id,
+        ctx.householdId,
+        mealId,
+        input.itemId ?? null,
+        input.itemId ? null : input.freeText?.trim().slice(0, 80) || null,
+        input.quantity ?? null,
+        input.unit ?? null,
+        (last?.n ?? -1) + 1,
+        now(),
+        now()
+      ]
+    );
+  });
+  return id;
+}
+
+export async function updateMealIngredient(
+  ctx: Ctx,
+  id: string,
+  patch: Partial<{ quantity: number | null; unit: MealUnit | null; excluded: 0 | 1 }>
+): Promise<void> {
+  const keys = Object.keys(patch) as (keyof typeof patch)[];
+  if (!keys.length) return;
+  await db.execute(`UPDATE meal_ingredients SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND household_id = ?`, [
+    ...keys.map((k) => patch[k] ?? null),
+    now(),
+    id,
+    ctx.householdId
+  ]);
+}
+
+export async function setMealIngredientDeleted(ctx: Ctx, id: string, deleted: boolean): Promise<void> {
+  await db.execute(`UPDATE meal_ingredients SET deleted_at = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [
+    deleted ? now() : null,
+    now(),
+    id,
+    ctx.householdId
+  ]);
 }
 
 // ---------------------------------------------------------------------------

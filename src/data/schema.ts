@@ -258,6 +258,46 @@ const shopping_list_entries = new Table({
   deleted_at: column.text
 });
 
+// Meal plan. A dish keeps one ingredient list per household (the last one entered).
+const meals = new Table({
+  household_id: column.text,
+  name: column.text,
+  created_by: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+  deleted_at: column.text
+});
+
+const meal_ingredients = new Table(
+  {
+    household_id: column.text,
+    meal_id: column.text,
+    item_id: column.text,
+    free_text: column.text,
+    quantity: column.real,
+    unit: column.text,
+    excluded: column.integer,
+    sort_order: column.integer,
+    created_at: column.text,
+    updated_at: column.text,
+    deleted_at: column.text
+  },
+  { indexes: { meal: ['meal_id'] } }
+);
+
+const meal_plan_entries = new Table(
+  {
+    household_id: column.text,
+    meal_id: column.text,
+    day: column.text,
+    added_by: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+    deleted_at: column.text
+  },
+  { indexes: { day: ['household_id', 'day'] } }
+);
+
 // Changes the server refused (kept on this phone only, so the user can see and fix them).
 const upload_errors = new Table(
   {
@@ -293,6 +333,9 @@ export const AppSchema = new Schema({
   stock_movements,
   level_changes,
   shopping_list_entries,
+  meals,
+  meal_ingredients,
+  meal_plan_entries,
   upload_errors
 });
 

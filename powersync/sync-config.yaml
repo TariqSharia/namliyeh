@@ -57,3 +57,6 @@ streams:
       - SELECT * FROM stock_movements WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())
       - SELECT * FROM level_changes WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())
       - SELECT * FROM shopping_list_entries WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())
+      - SELECT * FROM meals WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())
+      - SELECT * FROM meal_ingredients WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())
+      - SELECT * FROM meal_plan_entries WHERE household_id IN (SELECT household_id FROM household_members WHERE user_id = auth.user_id())

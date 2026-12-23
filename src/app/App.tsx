@@ -8,6 +8,8 @@ import { Auth } from '../screens/Auth';
 import { Buy } from '../screens/Buy';
 import { Home } from '../screens/Home';
 import { ItemDetail } from '../screens/ItemDetail';
+import { MealDay } from '../screens/MealDay';
+import { Meals } from '../screens/Meals';
 import { Money } from '../screens/Money';
 import { Need } from '../screens/Need';
 import { Onboarding } from '../screens/Onboarding';
@@ -106,6 +108,10 @@ function Page({ route }: { route: Route }) {
       return <Stock categoryId={route.categoryId} />;
     case 'item':
       return <ItemDetail key={route.id} id={route.id} />;
+    case 'meals':
+      return <Meals day={route.day} />;
+    case 'meal':
+      return <MealDay key={route.id} id={route.id} />;
     case 'money':
       return <Money />;
     case 'settings':
@@ -120,6 +126,7 @@ function BottomNav({ route }: { route: Route }) {
   const tabs: { route: Route; icon: IconName; label: string; match: Route['name'][] }[] = [
     { route: { name: 'home' }, icon: 'home', label: t('tabHome'), match: ['home', 'buy', 'use', 'need'] },
     { route: { name: 'stock' }, icon: 'box', label: t('tabStock'), match: ['stock', 'item'] },
+    { route: { name: 'meals' }, icon: 'calendar', label: t('tabMeals'), match: ['meals', 'meal'] },
     { route: { name: 'money' }, icon: 'wallet', label: t('tabMoney'), match: ['money'] },
     { route: { name: 'settings' }, icon: 'settings', label: t('tabSettings'), match: ['settings'] }
   ];
