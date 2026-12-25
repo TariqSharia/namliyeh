@@ -160,5 +160,5 @@ Cloudflare Pages builds `npm run build` and serves `dist`. Every push to `main` 
 
 ## Contact
 
-Built by **Tariq Sharia**, software developer, Ramallah, Palestine.
+Designed and built by **Tariq Sharia**, software developer, Ramallah, Palestine, with AI-assisted development.
 Email: [t.sharia2000@gmail.com](mailto:t.sharia2000@gmail.com) · GitHub: [@TariqSharia](https://github.com/TariqSharia)

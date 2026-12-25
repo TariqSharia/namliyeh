@@ -41,4 +41,3 @@ Mock-ups of every approved screen: the Namliyeh redesign canvas (boards named "D
 - Tokens are the CSS custom properties at the top of `src/styles.css` (same names as above: `--paper`, `--olive`, `--night`, `--saffron`, `--pomegranate`, `--heading`…). New colours go there first, never as literals in a component.
 - Fonts come from `@fontsource/noto-kufi-arabic` and `@fontsource/ibm-plex-sans-arabic` (self-hosted, work offline), imported in `src/main.tsx`.
 - To return to this base: `git checkout origin/design-d-base -- src/styles.css src/ui/Icon.tsx src/ui/ItemArt.tsx`.
-- Design system page (tokens, rules, cover): the "Namliyeh" design system artifact on claude.ai.
