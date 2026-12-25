@@ -195,21 +195,25 @@ export const MONTH_TRANSACTIONS = /* sql */ `
 // Meal plan
 // ---------------------------------------------------------------------------
 
-/** Planned meals from ?2 (inclusive) to ?3 (exclusive), with who added them. ?1 household. */
+/**
+ * Planned meals that touch the days from ?2 (inclusive) to ?3 (exclusive), with who added them.
+ * A meal eaten over several days starts on `day` and lasts `days`. ?1 household.
+ */
 export const PLANNED_MEALS = /* sql */ `
-  SELECT e.id, e.day, e.meal_id, m.name, e.added_by, hm.display_name AS added_by_name,
+  SELECT e.id, e.day, COALESCE(e.days, 1) AS days, e.meal_id, m.name, e.added_by, hm.display_name AS added_by_name,
          (SELECT COUNT(*) FROM meal_ingredients mi
           WHERE mi.meal_id = e.meal_id AND mi.deleted_at IS NULL AND COALESCE(mi.excluded, 0) = 0) AS ingredient_count
   FROM meal_plan_entries e
   JOIN meals m ON m.id = e.meal_id
   LEFT JOIN household_members hm ON hm.user_id = e.added_by AND hm.household_id = e.household_id
-  WHERE e.household_id = ?1 AND e.deleted_at IS NULL AND e.day >= ?2 AND e.day < ?3
+  WHERE e.household_id = ?1 AND e.deleted_at IS NULL AND e.day < ?3
+    AND date(e.day, '+' || (COALESCE(e.days, 1) - 1) || ' days') >= ?2
   ORDER BY e.day, e.created_at
 `;
 
 /** One planned meal. ?1 household, ?2 entry id. */
 export const PLANNED_MEAL = /* sql */ `
-  SELECT e.id, e.day, e.meal_id, m.name
+  SELECT e.id, e.day, COALESCE(e.days, 1) AS days, e.meal_id, m.name
   FROM meal_plan_entries e
   JOIN meals m ON m.id = e.meal_id
   WHERE e.household_id = ?1 AND e.id = ?2 AND e.deleted_at IS NULL

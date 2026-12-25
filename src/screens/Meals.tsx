@@ -15,6 +15,7 @@ import { matches, normalize } from '../ui/search';
 export type PlannedMeal = {
   id: string;
   day: string;
+  days: number;
   meal_id: string;
   name: string;
   added_by: string | null;
@@ -44,8 +45,16 @@ export function Meals({ day }: { day?: string }) {
   const [adding, setAdding] = useState(false);
 
   const byDay = useMemo(() => {
-    const map = new Map<string, PlannedMeal[]>();
-    for (const p of planned) map.set(p.day, [...(map.get(p.day) ?? []), p]);
+    // A meal eaten over several days shows on each of them; `nth` says which day it is (1 = cooked).
+    const map = new Map<string, (PlannedMeal & { nth: number })[]>();
+    for (const p of planned) {
+      for (let n = 0; n < Math.max(1, p.days); n++) {
+        const d = addDays(p.day, n);
+        map.set(d, [...(map.get(d) ?? []), { ...p, nth: n + 1 }]);
+      }
+    }
+    // On each day, what is cooked that day comes before leftovers.
+    for (const list of map.values()) list.sort((a, b) => (a.nth === 1 ? 0 : 1) - (b.nth === 1 ? 0 : 1));
     return map;
   }, [planned]);
 
@@ -84,7 +93,7 @@ export function Meals({ day }: { day?: string }) {
             return (
               <button key={d} className={cls} onClick={() => replace({ name: 'meals', day: d })} aria-label={label} aria-pressed={d === selected}>
                 <span className="cal-num">{numberFmt(Number(d.slice(8)), lang)}</span>
-                {meals[0] && <span className="cal-meal">{meals[0].name}</span>}
+                {meals[0] && <span className={`cal-meal${meals[0].nth > 1 ? ' cont' : ''}`}>{meals[0].name}</span>}
                 {meals.length > 1 && <span className="cal-more">+{numberFmt(meals.length - 1, lang)}</span>}
               </button>
             );
@@ -100,7 +109,11 @@ export function Meals({ day }: { day?: string }) {
             <span className="row-text">
               <span className="day-meal-name">{m.name}</span>
               <span className="row-sub">
-                {[m.ingredient_count > 0 ? t('ingredientsN', { n: numberFmt(m.ingredient_count, lang) }) : null, m.added_by_name ? t('addedByName', { name: m.added_by_name }) : null]
+                {[
+                  m.days > 1 ? t('dayNofM', { n: numberFmt(m.nth, lang), m: numberFmt(m.days, lang) }) : null,
+                  m.nth === 1 && m.ingredient_count > 0 ? t('ingredientsN', { n: numberFmt(m.ingredient_count, lang) }) : null,
+                  m.added_by_name ? t('addedByName', { name: m.added_by_name }) : null
+                ]
                   .filter(Boolean)
                   .join(sep)}
               </span>

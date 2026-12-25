@@ -2084,6 +2084,20 @@ input[aria-invalid='true'] {
   overflow-wrap: anywhere;
 }
 
+.cal-meal.cont {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.meal-days {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block-end: 14px;
+}
+
 .cal-more {
   font-size: 0.7rem;
   color: var(--muted);

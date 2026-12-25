@@ -476,7 +476,7 @@ export async function planMeal(ctx: Ctx, day: string, choice: MealChoice): Promi
   await db.writeTransaction(async (tx) => {
     const mealId = await mealIdFor(tx, ctx, choice);
     await tx.execute(
-      `INSERT INTO meal_plan_entries (id, household_id, meal_id, day, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO meal_plan_entries (id, household_id, meal_id, day, days, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
       [id, ctx.householdId, mealId, day, ctx.userId, now(), now()]
     );
   });
@@ -530,6 +530,21 @@ export async function swapPlannedMeal(ctx: Ctx, entryId: string, day: string): P
     moves.push({ id: entryId, day: mine.day });
   });
   return moves;
+}
+
+/** How many days in a row the meal is eaten (1 to 14). Returns the previous number for undo. */
+export async function setPlannedMealDays(ctx: Ctx, entryId: string, days: number): Promise<number> {
+  let previous = 1;
+  await db.writeTransaction(async (tx) => {
+    previous = (await tx.getOptional<{ days: number | null }>(`SELECT days FROM meal_plan_entries WHERE id = ?`, [entryId]))?.days ?? 1;
+    await tx.execute(`UPDATE meal_plan_entries SET days = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [
+      Math.min(14, Math.max(1, Math.round(days))),
+      now(),
+      entryId,
+      ctx.householdId
+    ]);
+  });
+  return previous;
 }
 
 /** Puts meals back on the days they were on (undo for move and swap). */

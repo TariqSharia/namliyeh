@@ -1,6 +1,6 @@
 // Preview mode (only when built with VITE_DEMO=1): a sample home stored on this device only,
 // never connected to the internet. Used to look at the screens before accounts exist.
-import { recordPurchase, setLevel, addToList, takeFromStock, planMeal, addMealIngredient } from './data/actions';
+import { recordPurchase, setLevel, addToList, takeFromStock, planMeal, addMealIngredient, setPlannedMealDays } from './data/actions';
 import { addDays, today } from './data/dates';
 import { db } from './data/db';
 
@@ -118,6 +118,7 @@ export async function seedDemo(): Promise<void> {
   let maqluba = '';
   for (const [offset, name] of plan) {
     const id = await planMeal(ctx, addDays(today(), offset), maqluba && name === 'مقلوبة' ? { mealId: maqluba } : { name });
+    if (name === 'منسف') await setPlannedMealDays(ctx, id, 2);
     if (name === 'مقلوبة' && !maqluba) maqluba = (await db.get<{ meal_id: string }>(`SELECT meal_id FROM meal_plan_entries WHERE id = ?`, [id])).meal_id;
   }
   await addMealIngredient(ctx, maqluba, { itemId: 'i-rice2', quantity: 3, unit: 'cup' });

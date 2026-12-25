@@ -5,12 +5,14 @@ export function Stepper({
   value,
   onChange,
   min = 0,
+  max = Infinity,
   step = 1,
   label
 }: {
   value: number;
   onChange: (v: number) => void;
   min?: number;
+  max?: number;
   step?: number;
   label: string;
 }) {
@@ -30,7 +32,10 @@ export function Stepper({
       <output className="step-value" aria-live="polite">
         {numberFmt(value, lang)}
       </output>
-      <button type="button" className="step-btn" onClick={() => onChange(+(value + step).toFixed(3))} aria-label={t('more')}>
+      <button type="button" className="step-btn" onClick={() => onChange(Math.min(max, +(value + step).toFixed(3)))}
+        disabled={value >= max}
+        aria-label={t('more')}
+      >
         +
       </button>
     </div>

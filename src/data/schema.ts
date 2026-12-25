@@ -290,6 +290,7 @@ const meal_plan_entries = new Table(
     household_id: column.text,
     meal_id: column.text,
     day: column.text,
+    days: column.integer,
     added_by: column.text,
     created_at: column.text,
     updated_at: column.text,

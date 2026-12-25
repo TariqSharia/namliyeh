@@ -11,11 +11,13 @@ import {
   removeFromList,
   restorePlannedDays,
   setMealIngredientDeleted,
+  setPlannedMealDays,
   setPlannedMealDeleted,
   swapPlannedMeal,
   updateMealIngredient,
   type MealUnit
 } from '../data/actions';
+import { addDays } from '../data/dates';
 import { isMissing, listQuantity, parseQuantity, type IngredientRow } from '../data/meals';
 import { MEAL_INGREDIENTS, NEED_TO_BUY, PLANNED_MEAL } from '../data/queries';
 import { dateFmt, nameOf, numberFmt, useLang, useT } from '../i18n';
@@ -24,11 +26,12 @@ import { ItemArt } from '../ui/ItemArt';
 import { ItemPicker } from '../ui/ItemPicker';
 import { Empty, Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
+import { Stepper } from '../ui/Stepper';
 import { normalize } from '../ui/search';
 import { useToast } from '../ui/Toast';
 import { MealChooser } from './Meals';
 
-type Planned = { id: string; day: string; meal_id: string; name: string };
+type Planned = { id: string; day: string; days: number; meal_id: string; name: string };
 type NeedLine = { item_id: string | null; free_text: string | null };
 
 /**
@@ -95,7 +98,20 @@ export function MealDay({ id }: { id: string }) {
         ) : undefined
       }
     >
-      <p className="meal-date">{dayLabel(entry.day)}</p>
+      <p className="meal-date">
+        {entry.days > 1 ? t('dayRange', { from: dayLabel(entry.day), to: dayLabel(addDays(entry.day, entry.days - 1)) }) : dayLabel(entry.day)}
+      </p>
+
+      <div className="meal-days">
+        <span className="field-label">{t('howManyDays')}</span>
+        <Stepper
+          value={entry.days}
+          min={1}
+          max={14}
+          label={t('howManyDays')}
+          onChange={(v) => void setPlannedMealDays(ctx, entry.id, v)}
+        />
+      </div>
 
       <div className="chips meal-actions">
         <button className="chip" onClick={() => setSheet('change')}>

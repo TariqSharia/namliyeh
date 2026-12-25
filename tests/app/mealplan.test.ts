@@ -62,6 +62,12 @@ describe('meal plan', () => {
     rows = await planned('2026-12-01', '2027-01-01');
     expect(rows.map((r) => `${r.day} ${r.name}`)).toEqual(['2026-12-22 مقلوبة', '2026-12-23 منسف']);
 
+    // Eaten three days: it shows on each of them, including across the month's end.
+    await actions.setPlannedMealDays(ctx, a, 3);
+    expect((await planned('2026-12-24', '2026-12-25')).map((r) => r.name)).toEqual(['مقلوبة']);
+    expect((await planned('2026-12-25', '2026-12-26')).map((r) => r.name)).toEqual([]);
+    await actions.setPlannedMealDays(ctx, a, 1);
+
     await actions.movePlannedMeal(ctx, a, '2026-12-30');
     await actions.setPlannedMealDeleted(ctx, a, true);
     rows = await planned('2026-12-01', '2027-01-01');
