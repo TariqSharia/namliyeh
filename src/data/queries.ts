@@ -223,6 +223,7 @@ export const PLANNED_MEAL = /* sql */ `
 export const MY_MEALS = /* sql */ `
   SELECT m.id, m.name,
          (SELECT COUNT(*) FROM meal_ingredients mi WHERE mi.meal_id = m.id AND mi.deleted_at IS NULL) AS ingredient_count,
+         (SELECT COUNT(*) FROM meal_plan_entries e WHERE e.meal_id = m.id AND e.deleted_at IS NULL) AS times_planned,
          (SELECT MAX(e.day) FROM meal_plan_entries e WHERE e.meal_id = m.id AND e.deleted_at IS NULL) AS last_day
   FROM meals m
   WHERE m.household_id = ?1 AND m.deleted_at IS NULL

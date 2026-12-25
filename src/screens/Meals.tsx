@@ -2,15 +2,17 @@ import { useQuery } from '@powersync/react';
 import { useMemo, useState } from 'react';
 import { useHousehold } from '../app/household';
 import { go, href, replace } from '../app/router';
-import { planMeal, type MealChoice } from '../data/actions';
+import { planMeal, setPlannedMealDeleted, type MealChoice } from '../data/actions';
 import { addDays, monthStart, today } from '../data/dates';
 import { calendarDays } from '../data/meals';
 import { MY_MEALS, PLANNED_MEALS } from '../data/queries';
 import { dateFmt, numberFmt, useLang, useT } from '../i18n';
+import { EditMeal, type MyMeal } from '../ui/EditMeal';
 import { Icon } from '../ui/Icon';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { matches, normalize } from '../ui/search';
+import { useToast } from '../ui/Toast';
 
 export type PlannedMeal = {
   id: string;
@@ -43,6 +45,7 @@ export function Meals({ day }: { day?: string }) {
   const days = useMemo(() => calendarDays(month), [month]);
   const { data: planned } = useQuery<PlannedMeal>(PLANNED_MEALS, [ctx.householdId, days[0]!, addDays(days.at(-1)!, 1)]);
   const [adding, setAdding] = useState(false);
+  const toast = useToast();
 
   const byDay = useMemo(() => {
     // A meal eaten over several days shows on each of them; `nth` says which day it is (1 = cooked).
@@ -105,21 +108,33 @@ export function Meals({ day }: { day?: string }) {
         <h2 className="day-title">{dayTitle}</h2>
         {selectedMeals.length === 0 && <p className="hint">{t('noMealThisDay')}</p>}
         {selectedMeals.map((m) => (
-          <a key={m.id} className="day-meal" href={href({ name: 'meal', id: m.id })}>
-            <span className="row-text">
-              <span className="day-meal-name">{m.name}</span>
-              <span className="row-sub">
-                {[
-                  m.days > 1 ? t('dayNofM', { n: numberFmt(m.nth, lang), m: numberFmt(m.days, lang) }) : null,
-                  m.nth === 1 && m.ingredient_count > 0 ? t('ingredientsN', { n: numberFmt(m.ingredient_count, lang) }) : null,
-                  m.added_by_name ? t('addedByName', { name: m.added_by_name }) : null
-                ]
-                  .filter(Boolean)
-                  .join(sep)}
+          <div key={m.id} className="day-meal">
+            <a className="day-meal-link" href={href({ name: 'meal', id: m.id })}>
+              <span className="row-text">
+                <span className="day-meal-name">{m.name}</span>
+                <span className="row-sub">
+                  {[
+                    m.days > 1 ? t('dayNofM', { n: numberFmt(m.nth, lang), m: numberFmt(m.days, lang) }) : null,
+                    m.nth === 1 && m.ingredient_count > 0 ? t('ingredientsN', { n: numberFmt(m.ingredient_count, lang) }) : null,
+                    m.added_by_name ? t('addedByName', { name: m.added_by_name }) : null
+                  ]
+                    .filter(Boolean)
+                    .join(sep)}
+                </span>
               </span>
-            </span>
-            <Icon name="forward" size={20} />
-          </a>
+              <Icon name="forward" size={20} />
+            </a>
+            <button
+              className="icon-btn quiet"
+              aria-label={t('removeName', { name: m.name })}
+              onClick={async () => {
+                await setPlannedMealDeleted(ctx, m.id, true);
+                toast(t('mealRemoved'), () => setPlannedMealDeleted(ctx, m.id, false));
+              }}
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </div>
         ))}
         <button className="btn ghost wide" onClick={() => setAdding(true)}>
           <Icon name="plus" size={20} /> {selectedMeals.length ? t('anotherMeal') : t('addMeal')}
@@ -131,7 +146,9 @@ export function Meals({ day }: { day?: string }) {
           title={t('whichMeal')}
           onClose={() => setAdding(false)}
           onChoose={async (choice) => {
-            const id = await planMeal(ctx, selected, choice);
+            // Already cooked on this day: open it instead of entering it twice.
+            const already = 'mealId' in choice ? selectedMeals.find((m) => m.nth === 1 && m.meal_id === choice.mealId) : undefined;
+            const id = already?.id ?? (await planMeal(ctx, selected, choice));
             setAdding(false);
             go({ name: 'meal', id });
           }}
@@ -140,8 +157,6 @@ export function Meals({ day }: { day?: string }) {
     </Screen>
   );
 }
-
-type MyMeal = { id: string; name: string; ingredient_count: number; last_day: string | null };
 
 /**
  * Type a meal's name: dishes this home made before come up first, with their ingredients ready.
@@ -154,6 +169,7 @@ export function MealChooser({ title, onClose, onChoose }: { title: string; onClo
   const { data: mine } = useQuery<MyMeal>(MY_MEALS, [ctx.householdId]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<MyMeal | null>(null);
 
   const typed = text.trim();
   const shown = typed ? mine.filter((m) => matches(typed, m.name)) : mine;
@@ -169,8 +185,11 @@ export function MealChooser({ title, onClose, onChoose }: { title: string; onClo
     }
   }
 
+  // Fixing a dish takes the panel's place, then comes back to the list.
+  if (editing) return <EditMeal key={editing.id} mealId={editing.id} name={editing.name} onClose={() => setEditing(null)} onChanged={onClose} />;
+
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet key="choose" title={title} onClose={onClose}>
       <form
         className="inline-form"
         onSubmit={(e) => {
@@ -202,6 +221,9 @@ export function MealChooser({ title, onClose, onChoose }: { title: string; onClo
                     <span className="row-title">{m.name}</span>
                     {m.ingredient_count > 0 && <span className="row-sub">{t('ingredientsN', { n: numberFmt(m.ingredient_count, lang) })}</span>}
                   </span>
+                </button>
+                <button className="icon-btn quiet" aria-label={t('editMealNamed', { name: m.name })} onClick={() => setEditing(m)} disabled={busy}>
+                  <Icon name="pencil" size={20} />
                 </button>
               </li>
             ))}

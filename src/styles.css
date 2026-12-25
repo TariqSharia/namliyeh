@@ -2117,11 +2117,19 @@ input[aria-invalid='true'] {
 .day-meal {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-block-size: 60px;
-  padding: 6px 14px;
   border-radius: var(--radius-sm);
   background: var(--olive-soft);
+}
+
+.day-meal-link {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 60px;
+  padding-block: 6px;
+  padding-inline: 14px 4px;
   color: var(--ink);
   text-decoration: none;
 }

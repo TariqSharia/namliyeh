@@ -80,4 +80,39 @@ describe('meal plan', () => {
     rows = await planned('2026-12-01', '2027-01-01');
     expect(rows.map((r) => r.name)).toEqual(['منسف']);
   });
+
+  it('renames, joins a dish entered twice, and deletes, all with undo', async () => {
+    const a = await actions.planMeal(ctx, '2026-12-22', { name: 'مقلوبة' });
+    await actions.planMeal(ctx, '2026-12-22', { name: 'مقلوبه غلط' });
+    await actions.planMeal(ctx, '2026-12-22', { name: 'منسف' });
+    const day = await planned('2026-12-22', '2026-12-23');
+    const good = day.find((r) => r.id === a)!.meal_id;
+    const wrong = day.find((r) => r.name === 'مقلوبه غلط')!.meal_id;
+    const later = await actions.planMeal(ctx, '2026-12-30', { mealId: wrong });
+    await actions.addMealIngredient(ctx, wrong, { itemId: 'eggplant', quantity: 3, unit: 'piece' });
+    const names = async () => (await planned('2026-12-01', '2027-01-01')).map((r) => `${r.day.slice(8)} ${r.name}`).sort();
+    const before = await names();
+
+    await actions.renameMeal(ctx, good, ' مقلوبة دجاج ');
+    expect(await names()).toContain('22 مقلوبة دجاج');
+    await actions.renameMeal(ctx, good, 'مقلوبة');
+
+    // Joined: one on the 22nd, the later day follows, and the ingredients come along.
+    const joined = await actions.joinMeals(ctx, wrong, good);
+    expect(await names()).toEqual(['22 مقلوبة', '22 منسف', '30 مقلوبة']);
+    expect(await ingredients(good)).toHaveLength(1);
+    await actions.restoreMeal(ctx, joined);
+    expect(await names()).toEqual(before);
+    expect(await ingredients(good)).toHaveLength(0);
+    expect(await ingredients(wrong)).toHaveLength(1);
+
+    // An entry taken off earlier stays off when the delete is undone.
+    await actions.setPlannedMealDeleted(ctx, later, true);
+    const kept = await names();
+    const undo = await actions.deleteMeal(ctx, wrong);
+    expect(await names()).toEqual(['22 مقلوبة', '22 منسف']);
+    expect((await tdb.getAll<{ id: string }>(q.MY_MEALS, [HH])).map((m) => m.id)).not.toContain(wrong);
+    await actions.restoreMeal(ctx, undo);
+    expect(await names()).toEqual(kept);
+  });
 });

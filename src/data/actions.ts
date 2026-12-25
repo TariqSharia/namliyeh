@@ -585,6 +585,79 @@ export async function setPlannedMealDeleted(ctx: Ctx, entryId: string, deleted: 
   ]);
 }
 
+/** Correct a dish's name. It changes on every day the dish is planned. */
+export async function renameMeal(ctx: Ctx, mealId: string, name: string): Promise<void> {
+  const clean = name.trim().slice(0, 80);
+  if (!clean) throw new Error('empty meal name');
+  await db.execute(`UPDATE meals SET name = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [clean, now(), mealId, ctx.householdId]);
+}
+
+/** What a delete or a join changed, so undo puts back exactly that and nothing removed earlier. */
+export type MealUndo = { mealId: string; removedEntries: string[]; movedEntries: string[]; movedIngredients: string[] };
+
+/** Delete a dish: it leaves the calendar and the list of dishes. */
+export async function deleteMeal(ctx: Ctx, mealId: string): Promise<MealUndo> {
+  const undo: MealUndo = { mealId, removedEntries: [], movedEntries: [], movedIngredients: [] };
+  await db.writeTransaction(async (tx) => {
+    const entries = await tx.getAll<{ id: string }>(
+      `SELECT id FROM meal_plan_entries WHERE meal_id = ? AND household_id = ? AND deleted_at IS NULL`,
+      [mealId, ctx.householdId]
+    );
+    for (const e of entries) {
+      await tx.execute(`UPDATE meal_plan_entries SET deleted_at = ?, updated_at = ? WHERE id = ?`, [now(), now(), e.id]);
+      undo.removedEntries.push(e.id);
+    }
+    await tx.execute(`UPDATE meals SET deleted_at = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [now(), now(), mealId, ctx.householdId]);
+  });
+  return undo;
+}
+
+/**
+ * The same dish entered twice becomes one. `fromId`'s days go to `intoId`, except days that
+ * already have it. `intoId` keeps its own ingredients, or takes the other's when it has none.
+ */
+export async function joinMeals(ctx: Ctx, fromId: string, intoId: string): Promise<MealUndo> {
+  const undo: MealUndo = { mealId: fromId, removedEntries: [], movedEntries: [], movedIngredients: [] };
+  if (fromId === intoId) throw new Error('same meal');
+  await db.writeTransaction(async (tx) => {
+    const live = (mealId: string) =>
+      tx.getAll<{ id: string; day: string }>(
+        `SELECT id, day FROM meal_plan_entries WHERE meal_id = ? AND household_id = ? AND deleted_at IS NULL`,
+        [mealId, ctx.householdId]
+      );
+    const taken = new Set((await live(intoId)).map((e) => e.day));
+    for (const e of await live(fromId)) {
+      if (taken.has(e.day)) {
+        await tx.execute(`UPDATE meal_plan_entries SET deleted_at = ?, updated_at = ? WHERE id = ?`, [now(), now(), e.id]);
+        undo.removedEntries.push(e.id);
+      } else {
+        await tx.execute(`UPDATE meal_plan_entries SET meal_id = ?, updated_at = ? WHERE id = ?`, [intoId, now(), e.id]);
+        undo.movedEntries.push(e.id);
+      }
+    }
+    const ingredientsOf = (mealId: string) =>
+      tx.getAll<{ id: string }>(`SELECT id FROM meal_ingredients WHERE meal_id = ? AND household_id = ? AND deleted_at IS NULL`, [mealId, ctx.householdId]);
+    if ((await ingredientsOf(intoId)).length === 0) {
+      for (const i of await ingredientsOf(fromId)) {
+        await tx.execute(`UPDATE meal_ingredients SET meal_id = ?, updated_at = ? WHERE id = ?`, [intoId, now(), i.id]);
+        undo.movedIngredients.push(i.id);
+      }
+    }
+    await tx.execute(`UPDATE meals SET deleted_at = ?, updated_at = ? WHERE id = ? AND household_id = ?`, [now(), now(), fromId, ctx.householdId]);
+  });
+  return undo;
+}
+
+/** Undo for deleteMeal and joinMeals. */
+export async function restoreMeal(ctx: Ctx, undo: MealUndo): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute(`UPDATE meals SET deleted_at = NULL, updated_at = ? WHERE id = ? AND household_id = ?`, [now(), undo.mealId, ctx.householdId]);
+    for (const id of undo.removedEntries) await tx.execute(`UPDATE meal_plan_entries SET deleted_at = NULL, updated_at = ? WHERE id = ?`, [now(), id]);
+    for (const id of undo.movedEntries) await tx.execute(`UPDATE meal_plan_entries SET meal_id = ?, updated_at = ? WHERE id = ?`, [undo.mealId, now(), id]);
+    for (const id of undo.movedIngredients) await tx.execute(`UPDATE meal_ingredients SET meal_id = ?, updated_at = ? WHERE id = ?`, [undo.mealId, now(), id]);
+  });
+}
+
 export async function addMealIngredient(
   ctx: Ctx,
   mealId: string,

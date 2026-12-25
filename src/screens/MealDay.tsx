@@ -22,6 +22,7 @@ import { addDays } from '../data/dates';
 import { isMissing, listQuantity, parseQuantity, type IngredientRow } from '../data/meals';
 import { MEAL_INGREDIENTS, NEED_TO_BUY, PLANNED_MEAL } from '../data/queries';
 import { dateFmt, nameOf, numberFmt, useLang, useT } from '../i18n';
+import { EditMeal } from '../ui/EditMeal';
 import { Icon } from '../ui/Icon';
 import { ItemArt } from '../ui/ItemArt';
 import { ItemPicker } from '../ui/ItemPicker';
@@ -48,7 +49,7 @@ export function MealDay({ id }: { id: string }) {
   const entry = entries[0];
   const { data: rows } = useQuery<IngredientRow>(MEAL_INGREDIENTS, [ctx.householdId, entry?.meal_id ?? '']);
   const { data: need } = useQuery<NeedLine>(NEED_TO_BUY, [ctx.householdId]);
-  const [sheet, setSheet] = useState<null | 'change' | 'move' | 'swap' | 'copy' | 'ingredient'>(null);
+  const [sheet, setSheet] = useState<null | 'change' | 'move' | 'swap' | 'copy' | 'edit' | 'ingredient'>(null);
 
   if (!entry) {
     return (
@@ -127,6 +128,9 @@ export function MealDay({ id }: { id: string }) {
         <button className="chip" onClick={() => setSheet('copy')}>
           <Icon name="plus" size={18} /> {t('copyToDay')}
         </button>
+        <button className="chip" onClick={() => setSheet('edit')}>
+          <Icon name="pencil" size={18} /> {t('editMeal')}
+        </button>
       </div>
 
       <div className="meal-ing-head">
@@ -182,6 +186,13 @@ export function MealDay({ id }: { id: string }) {
             });
           }}
         />
+      )}
+
+      {sheet === 'edit' && (
+        <EditMeal mealId={entry.meal_id} name={entry.name} onClose={() => setSheet(null)} onDeleted={() => {
+            setSheet(null);
+            replace({ name: 'meals', day: entry.day });
+          }} />
       )}
 
       {sheet === 'copy' && (
