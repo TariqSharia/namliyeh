@@ -68,6 +68,13 @@ describe('meal plan', () => {
     expect((await planned('2026-12-25', '2026-12-26')).map((r) => r.name)).toEqual([]);
     await actions.setPlannedMealDays(ctx, a, 1);
 
+    // Copy: the same dish on another day, sharing its one ingredient list.
+    const copy = await actions.copyPlannedMeal(ctx, a, '2026-12-27');
+    const both = await planned('2026-12-22', '2026-12-28');
+    expect(both.filter((r) => r.name === 'مقلوبة').map((r) => r.day)).toEqual(['2026-12-22', '2026-12-27']);
+    expect(new Set(both.filter((r) => r.name === 'مقلوبة').map((r) => r.meal_id)).size).toBe(1);
+    await actions.setPlannedMealDeleted(ctx, copy!, true);
+
     await actions.movePlannedMeal(ctx, a, '2026-12-30');
     await actions.setPlannedMealDeleted(ctx, a, true);
     rows = await planned('2026-12-01', '2027-01-01');

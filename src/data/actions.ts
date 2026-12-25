@@ -532,6 +532,25 @@ export async function swapPlannedMeal(ctx: Ctx, entryId: string, day: string): P
   return moves;
 }
 
+/** Put the same dish on another day too (same number of days). Returns the new entry's id. */
+export async function copyPlannedMeal(ctx: Ctx, entryId: string, day: string): Promise<string | null> {
+  const id = newId();
+  let made = false;
+  await db.writeTransaction(async (tx) => {
+    const src = await tx.getOptional<{ meal_id: string; days: number | null }>(
+      `SELECT meal_id, days FROM meal_plan_entries WHERE id = ? AND household_id = ?`,
+      [entryId, ctx.householdId]
+    );
+    if (!src) return;
+    await tx.execute(
+      `INSERT INTO meal_plan_entries (id, household_id, meal_id, day, days, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, ctx.householdId, src.meal_id, day, src.days ?? 1, ctx.userId, now(), now()]
+    );
+    made = true;
+  });
+  return made ? id : null;
+}
+
 /** How many days in a row the meal is eaten (1 to 14). Returns the previous number for undo. */
 export async function setPlannedMealDays(ctx: Ctx, entryId: string, days: number): Promise<number> {
   let previous = 1;

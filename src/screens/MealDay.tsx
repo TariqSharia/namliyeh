@@ -6,6 +6,7 @@ import {
   addMealIngredient,
   addToList,
   changePlannedMeal,
+  copyPlannedMeal,
   MEAL_UNITS,
   movePlannedMeal,
   removeFromList,
@@ -47,7 +48,7 @@ export function MealDay({ id }: { id: string }) {
   const entry = entries[0];
   const { data: rows } = useQuery<IngredientRow>(MEAL_INGREDIENTS, [ctx.householdId, entry?.meal_id ?? '']);
   const { data: need } = useQuery<NeedLine>(NEED_TO_BUY, [ctx.householdId]);
-  const [sheet, setSheet] = useState<null | 'change' | 'move' | 'swap' | 'ingredient'>(null);
+  const [sheet, setSheet] = useState<null | 'change' | 'move' | 'swap' | 'copy' | 'ingredient'>(null);
 
   if (!entry) {
     return (
@@ -123,6 +124,9 @@ export function MealDay({ id }: { id: string }) {
         <button className="chip" onClick={() => setSheet('swap')}>
           <Icon name="swap" size={18} /> {t('swapWithDay')}
         </button>
+        <button className="chip" onClick={() => setSheet('copy')}>
+          <Icon name="plus" size={18} /> {t('copyToDay')}
+        </button>
       </div>
 
       <div className="meal-ing-head">
@@ -176,6 +180,21 @@ export function MealDay({ id }: { id: string }) {
             toast(t('saved'), async () => {
               if (previous) await changePlannedMeal(ctx, entry.id, { mealId: previous });
             });
+          }}
+        />
+      )}
+
+      {sheet === 'copy' && (
+        <DayPicker
+          title={t('copyToDay')}
+          action={t('copyHere')}
+          initial={addDays(entry.day, entry.days)}
+          blocked={entry.day}
+          onClose={() => setSheet(null)}
+          onPick={async (day) => {
+            setSheet(null);
+            const copy = await copyPlannedMeal(ctx, entry.id, day);
+            if (copy) toast(t('mealCopied', { day: dayLabel(day) }), () => setPlannedMealDeleted(ctx, copy, true));
           }}
         />
       )}
@@ -327,12 +346,15 @@ function DayPicker({
   title,
   action,
   initial,
+  blocked = initial,
   onClose,
   onPick
 }: {
   title: string;
   action: string;
   initial: string;
+  /** The day it is already on: picking it would change nothing. */
+  blocked?: string;
   onClose: () => void;
   onPick: (day: string) => void | Promise<void>;
 }) {
@@ -344,14 +366,14 @@ function DayPicker({
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (day && day !== initial) void onPick(day);
+          if (day && day !== blocked) void onPick(day);
         }}
       >
         <label className="field">
           <span className="field-label">{t('pickDay')}</span>
           <input type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
         </label>
-        <button className="btn primary big wide" disabled={!day || day === initial}>
+        <button className="btn primary big wide" disabled={!day || day === blocked}>
           {action}
         </button>
       </form>
