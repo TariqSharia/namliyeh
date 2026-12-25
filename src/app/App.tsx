@@ -1,7 +1,7 @@
 import { useStatus } from '@powersync/react';
 import { useEffect, useState } from 'react';
 import { isConfigured } from '../data/connector';
-import { DEMO } from '../demo';
+import { DEMO } from '../demoMode';
 import { updateProfile } from '../data/actions';
 import { getStoredLang, LangProvider, storeLang, useT, type Lang } from '../i18n';
 import { Auth } from '../screens/Auth';
@@ -61,16 +61,17 @@ function SignedIn({ userId, fallbackLang }: { userId: string; fallbackLang: Lang
   // A language picked on the sign-in screen wins once the profile exists. This matters for
   // Google sign-ups, which cannot carry the choice the way the email sign-up form does.
   useEffect(() => {
-    if (!profile) return; // wait for the profile to download, or the choice is lost
+    if (DEMO || !profile) return; // wait for the profile to download, or the choice is lost
     const pending = takePendingLang();
     if (pending && profile.language !== pending) void updateProfile(userId, { language: pending });
   }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!household) {
+    if (DEMO) return null; // the sample home is already there; its first query is still running
     return (
       <LangProvider lang={lang}>
         {/* Wait for the first download before deciding this user has no home yet. */}
-        {status.hasSynced || DEMO ? <Onboarding /> : <SyncWait titleKey="loading" />}
+        {status.hasSynced ? <Onboarding /> : <SyncWait titleKey="loading" />}
       </LangProvider>
     );
   }
@@ -90,9 +91,21 @@ function Routes() {
   const route = useRoute();
   return (
     <>
+      {DEMO && <DemoBar />}
       <Page route={route} />
       <BottomNav route={route} />
     </>
+  );
+}
+
+/** Says on every screen that this is a sample, with the way to a real home. */
+function DemoBar() {
+  const t = useT();
+  return (
+    <aside className="demo-bar" aria-label={t('demoTitle')}>
+      <p>{t('demoNote')}</p>
+      <a href="/">{t('demoLeaveShort')}</a>
+    </aside>
   );
 }
 

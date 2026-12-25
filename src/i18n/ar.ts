@@ -341,6 +341,11 @@ export const ar: Messages = {
   bringBackName: 'إرجاع {name}',
   amountOf: 'كمية {name}',
   unitOf: 'وحدة {name}',
+  tryDemo: 'جولة في بيت تجريبي أولًا',
+  demoTitle: 'بيت تجريبي',
+  demoNote: 'بيت تجريبي. لا يُرسَل شيء إلى الإنترنت.',
+  demoLeave: 'الخروج من التجربة',
+  demoLeaveShort: 'خروج',
   tabMoney: 'المال',
   tabSettings: 'الإعدادات'
 };

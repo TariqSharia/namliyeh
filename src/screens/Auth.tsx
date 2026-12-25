@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGoogleEnabled } from '../data/authProviders';
 import { supabase } from '../data/connector';
+import { DEMO_PATH } from '../demoMode';
 import { useLang, useT, type Lang } from '../i18n';
 import { InstallCard } from '../ui/InstallCard';
 import { setPendingLang } from '../app/pendingLang';
@@ -158,6 +159,9 @@ export function Auth({ onLang }: { onLang: (l: Lang) => void }) {
         ) : (
           emailForm
         )}
+        <a className="link demo-link" href={`${DEMO_PATH}?lang=${lang}`}>
+          {t('tryDemo')}
+        </a>
         <p className="agree-line">
           {agreeParts.map((part, i) =>
             part === '{terms}' ? (

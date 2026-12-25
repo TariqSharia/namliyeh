@@ -2,13 +2,16 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Connector, supabase } from '../data/connector';
 import { db } from '../data/db';
-import { DEMO, DEMO_USER, seedDemo } from '../demo';
+import { DEMO, demoLang } from '../demoMode';
 
 type SessionState = { session: Session | null; ready: boolean };
 
 const SessionContext = createContext<SessionState>({ session: null, ready: false });
 
 const connector = new Connector();
+
+/** Filled once per page, even when React runs the effect twice in development. */
+let demoSeed: Promise<void> | undefined;
 
 /**
  * Keeps the Supabase sign-in and the PowerSync connection in step.
@@ -21,8 +24,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     if (DEMO) {
-      // Preview build only: a sample home on this device, no account, no internet.
-      void seedDemo().then(() => {
+      // A sample home on this device: no account, no connection.
+      void import('../demo').then(async ({ DEMO_USER, seedDemo }) => {
+        demoSeed ??= seedDemo(demoLang(location.search, navigator.language));
+        await demoSeed;
         if (!cancelled) setState({ session: { user: { id: DEMO_USER } } as Session, ready: true });
       });
       return () => {
@@ -62,6 +67,10 @@ export async function reconnect() {
 }
 
 export async function signOut() {
+  if (DEMO) {
+    window.location.href = '/';
+    return;
+  }
   await supabase.auth.signOut();
   await db.disconnectAndClear();
 }

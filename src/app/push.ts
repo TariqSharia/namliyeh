@@ -1,6 +1,7 @@
 // Expiry reminders on this phone (Web Push). The phone asks permission, subscribes with the
 // server's public key, and stores its push address in Supabase; the server does the rest.
 // Works on Android (Chrome) and on iPhone only once the app is added to the home screen (iOS 16.4+).
+import { DEMO } from '../demoMode';
 import { config, supabase } from '../data/connector';
 import { detectPlatform, isStandalone } from './install';
 
@@ -8,8 +9,9 @@ const FUNCTION_URL = () => `${(config.supabaseUrl ?? '').replace(/\/$/, '')}/fun
 
 export type PushState = 'unsupported' | 'install-first' | 'denied' | 'off' | 'on';
 
+/** Off in the demo: a change there must not touch the reminders of a real home on this phone. */
 export function pushSupported() {
-  return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  return !DEMO && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
 /** Where this phone stands, so Settings can say the one thing that matters. */

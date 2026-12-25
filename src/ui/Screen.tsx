@@ -2,6 +2,7 @@ import { Icon } from './Icon';
 import { useStatus } from '@powersync/react';
 import type { ReactNode } from 'react';
 import { back } from '../app/router';
+import { DEMO } from '../demoMode';
 import { useT } from '../i18n';
 
 /** Page frame: back button, title, and a small dot that says whether entries are sent. */
@@ -30,7 +31,7 @@ export function Screen({
           <span className="topbar-spacer" />
         )}
         <h1>{title}</h1>
-        {action ?? <SyncDot />}
+        {action ?? (DEMO ? <span className="topbar-spacer" /> : <SyncDot />)}
       </header>
       <main className="content">{children}</main>
       {footer && <footer className="footer-bar">{footer}</footer>}

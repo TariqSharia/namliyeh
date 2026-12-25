@@ -7,6 +7,7 @@ import {
   UpdateType
 } from '@powersync/web';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { DEMO } from '../demoMode';
 
 export const config = {
   supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
@@ -15,13 +16,17 @@ export const config = {
 };
 
 export const isConfigured =
-  import.meta.env.VITE_DEMO === '1' || Boolean(config.supabaseUrl && config.supabaseKey && config.powersyncUrl);
+  DEMO || Boolean(config.supabaseUrl && config.supabaseKey && config.powersyncUrl);
 
-export const supabase: SupabaseClient = createClient(
-  config.supabaseUrl ?? 'http://localhost',
-  config.supabaseKey ?? 'missing',
-  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
-);
+// The demo gets a client that cannot send anything and does not see a saved sign-in.
+export const supabase: SupabaseClient = DEMO
+  ? createClient('http://demo.invalid', 'demo', {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: () => Promise.reject(new TypeError('Failed to fetch: the demo stays offline')) }
+    })
+  : createClient(config.supabaseUrl ?? 'http://localhost', config.supabaseKey ?? 'missing', {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
 
 // Postgres answers that retrying will never fix: bad data, broken rules, no permission.
 const FATAL = [/^22...$/, /^23...$/, /^42501$/, /^PGRST/];

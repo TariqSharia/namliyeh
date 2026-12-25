@@ -4,10 +4,12 @@
 //   3. Open Food Facts, a free public product database, for a name to suggest. Only the barcode
 //      number is sent there, nothing about the person or the home.
 // Teaching the app a barcode saves it on the phone at once and on the server when online.
+import { DEMO } from '../demoMode';
 import { supabase } from './connector';
 
-const MEMORY = 'barcode-memory';
-const QUEUE = 'barcode-queue';
+// The demo's sample items must never reach a real home's list, so it keeps its own.
+const MEMORY = DEMO ? 'demo-barcode-memory' : 'barcode-memory';
+const QUEUE = DEMO ? 'demo-barcode-queue' : 'barcode-queue';
 
 type Memory = Record<string, string>; // barcode -> item id
 type Pending = { code: string; itemId: string; householdId: string; name?: string };
@@ -37,7 +39,7 @@ export function isProductBarcode(code: string) {
 export async function lookupBarcode(code: string): Promise<string | null> {
   const known = read<Memory>(MEMORY, {})[code];
   if (known) return known;
-  if (!navigator.onLine) return null;
+  if (DEMO || !navigator.onLine) return null;
   const { data, error } = await supabase.rpc('lookup_barcode', { p_code: code });
   if (error || !data?.length) return null;
   const itemId = (data[0] as { item_id: string }).item_id;
@@ -55,7 +57,7 @@ export async function rememberBarcode(code: string, itemId: string, householdId:
 
 /** Send barcodes taught while offline. Called on start and whenever the phone comes online. */
 export async function sendPendingBarcodes() {
-  if (!navigator.onLine) return;
+  if (DEMO || !navigator.onLine) return;
   const pending = read<Pending[]>(QUEUE, []);
   const left: Pending[] = [];
   for (const p of pending) {
@@ -80,7 +82,7 @@ export type OffProduct = { name: string; brand: string | null; words: string };
 
 /** A product name from Open Food Facts, to suggest which item this is. Null when unknown or offline. */
 export async function openFoodFacts(code: string): Promise<OffProduct | null> {
-  if (!navigator.onLine) return null;
+  if (DEMO || !navigator.onLine) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {

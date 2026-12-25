@@ -1,4 +1,5 @@
 import { PowerSyncDatabase, WASQLiteVFS } from '@powersync/web';
+import { DEMO } from '../demoMode';
 import { AppSchema } from './schema';
 
 // OPFS keeps the database in the browser's private file storage, which survives
@@ -6,7 +7,7 @@ import { AppSchema } from './schema';
 export const db = new PowerSyncDatabase({
   schema: AppSchema,
   database: {
-    dbFilename: 'namliyeh.db',
+    dbFilename: DEMO ? 'namliyeh-demo.db' : 'namliyeh.db',
     vfs: WASQLiteVFS.OPFSCoopSyncVFS,
     enableMultiTabs: typeof SharedWorker !== 'undefined'
   }

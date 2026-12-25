@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { dismissInstall, installDismissedRecently, useInstall } from '../app/install';
+import { DEMO } from '../demoMode';
 import { useT } from '../i18n';
 import { Sheet } from './Sheet';
 
@@ -46,7 +47,7 @@ export function InstallCard({ where }: { where: 'welcome' | 'home' }) {
   const [hidden, setHidden] = useState(() => where === 'home' && installDismissedRecently());
   const [open, setOpen] = useState(false);
 
-  if (install.standalone || hidden || install.platform === 'other') return null;
+  if (DEMO || install.standalone || hidden || install.platform === 'other') return null;
 
   const direct = install.platform === 'android' && install.canPrompt && !install.inAppBrowser;
   const hint = install.platform === 'ios' && where === 'welcome' && !install.inAppBrowser ? t('installIosFirstShort') : t('installHint');

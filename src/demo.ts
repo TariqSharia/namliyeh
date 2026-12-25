@@ -1,10 +1,9 @@
-// Preview mode (only when built with VITE_DEMO=1): a sample home stored on this device only,
-// never connected to the internet. Used to look at the screens before accounts exist.
+// The sample home that the demo shows (see demoMode.ts). Stored on this device only.
 import { recordPurchase, setLevel, addToList, takeFromStock, planMeal, addMealIngredient, setPlannedMealDays } from './data/actions';
 import { addDays, today } from './data/dates';
 import { db } from './data/db';
+import type { Lang } from './i18n';
 
-export const DEMO = import.meta.env.VITE_DEMO === '1';
 export const DEMO_USER = '00000000-0000-4000-8000-000000000001';
 const HH = '00000000-0000-4000-8000-0000000000aa';
 
@@ -39,35 +38,46 @@ const ITEMS: [string, string, string, string, string, 'counted' | 'level', numbe
   ['i-tp', 'c-paper', '🧻', 'Toilet paper', 'ورق حمّام', 'counted', null]
 ];
 
-export async function seedDemo(): Promise<void> {
+/** Fills the sample home. One left from an earlier day, or in the other language, starts fresh. */
+export async function seedDemo(lang: Lang): Promise<void> {
   await db.init();
-  const existing = await db.getOptional(`SELECT id FROM households WHERE id = ?`, [HH]);
-  if (existing) return;
+  const existing = await db.getOptional<{ language: Lang; day: string }>(
+    `SELECT p.language, substr(h.created_at, 1, 10) AS day FROM households h, profiles p WHERE h.id = ? AND p.id = ?`,
+    [HH, DEMO_USER]
+  );
   const now = new Date().toISOString();
+  if (existing?.language === lang && existing.day === now.slice(0, 10)) return;
+  await db.disconnectAndClear();
+  const say = (en: string, ar: string) => (lang === 'ar' ? ar : en);
   await db.writeTransaction(async (tx) => {
-    await tx.execute(`INSERT INTO profiles (id, display_name, language) VALUES (?, 'طارق', 'ar')`, [DEMO_USER]);
+    await tx.execute(`INSERT INTO profiles (id, display_name, language) VALUES (?, ?, ?)`, [DEMO_USER, say('Tariq', 'طارق'), lang]);
     await tx.execute(
-      `INSERT INTO households (id, name, main_currency, money_enabled, share_prices, created_at) VALUES (?, 'بيتنا', 'ILS', 1, 1, ?)`,
-      [HH, now]
+      `INSERT INTO households (id, name, main_currency, money_enabled, share_prices, created_at) VALUES (?, ?, 'ILS', 1, 1, ?)`,
+      [HH, say('Our home', 'بيتنا'), now]
     );
     await tx.execute(
-      `INSERT INTO household_members (id, household_id, user_id, display_name, role, joined_at) VALUES (?, ?, ?, 'طارق', 'owner', ?)`,
-      [crypto.randomUUID(), HH, DEMO_USER, now]
+      `INSERT INTO household_members (id, household_id, user_id, display_name, role, joined_at) VALUES (?, ?, ?, ?, 'owner', ?)`,
+      [crypto.randomUUID(), HH, DEMO_USER, say('Tariq', 'طارق'), now]
     );
-    for (const [type, name] of [['fridge', 'الثلاجة'], ['pantry', 'المؤونة'], ['bathroom', 'الحمّام'], ['laundry', 'الغسيل']]) {
+    for (const [type, name] of [
+      ['fridge', say('Fridge', 'الثلاجة')],
+      ['pantry', say('Pantry', 'المؤونة')],
+      ['bathroom', say('Bathroom', 'الحمّام')],
+      ['laundry', say('Laundry', 'الغسيل')]
+    ]) {
       await tx.execute(`INSERT INTO locations (id, household_id, name, type) VALUES (?, ?, ?, ?)`, [crypto.randomUUID(), HH, name, type]);
     }
-    await tx.execute(`INSERT INTO labels (id, household_id, name, color, is_default) VALUES (?, ?, 'أساسي', 'olive', 1)`, [crypto.randomUUID(), HH]);
-    await tx.execute(`INSERT INTO labels (id, household_id, name, color, is_default) VALUES (?, ?, 'إضافي', 'saffron', 1)`, [crypto.randomUUID(), HH]);
-    const moneyCats: [string, string, string, number][] = [
-      ['income', 'راتب', '💼', 10],
-      ['expense', 'مشتريات البيت', '🛒', 10],
-      ['expense', 'كهرباء وماء', '💡', 30],
-      ['expense', 'مواصلات ووقود', '⛽', 40]
+    await tx.execute(`INSERT INTO labels (id, household_id, name, color, is_default) VALUES (?, ?, ?, 'olive', 1)`, [crypto.randomUUID(), HH, say('Essential', 'أساسي')]);
+    await tx.execute(`INSERT INTO labels (id, household_id, name, color, is_default) VALUES (?, ?, ?, 'saffron', 1)`, [crypto.randomUUID(), HH, say('Extra', 'إضافي')]);
+    const moneyCats: [string, string, string, string, number][] = [
+      ['mc-salary', 'income', say('Salary', 'راتب'), '💼', 10],
+      ['mc-home', 'expense', say('Household shopping', 'مشتريات البيت'), '🛒', 10],
+      ['mc-bills', 'expense', say('Electricity and water', 'كهرباء وماء'), '💡', 30],
+      ['mc-transport', 'expense', say('Transport and fuel', 'مواصلات ووقود'), '⛽', 40]
     ];
-    for (const [type, name, icon, sort] of moneyCats) {
+    for (const [id, type, name, icon, sort] of moneyCats) {
       await tx.execute(`INSERT INTO money_categories (id, household_id, type, name, icon, sort_order) VALUES (?, ?, ?, ?, ?, ?)`, [
-        `mc-${name}`,
+        id,
         HH,
         type,
         name,
@@ -96,7 +106,7 @@ export async function seedDemo(): Promise<void> {
     currency: 'ILS',
     rateToMain: 1,
     total: null,
-    moneyCategoryId: 'mc-مشتريات البيت',
+    moneyCategoryId: 'mc-home',
     lines: [
       { itemId: 'i-rice', quantity: 1, unitPrice: 3200 },
       { itemId: 'i-milk', quantity: 2, unitPrice: 650, printedExpiry: addDays(today(), 1) },
@@ -112,23 +122,41 @@ export async function seedDemo(): Promise<void> {
   });
   await takeFromStock(ctx, 'i-eggs', 1);
   await setLevel(ctx, 'i-dish', 'low');
-  await addToList(ctx, { freeText: 'بطاريات' });
+  await addToList(ctx, { freeText: say('Batteries', 'بطاريات') });
   // A few planned meals around today, one with ingredients.
-  const plan: [number, string][] = [[-3, 'مجدرة'], [-1, 'ملوخية'], [0, 'مقلوبة'], [1, 'منسف'], [3, 'شوربة عدس'], [4, 'مسخن'], [7, 'محشي'], [9, 'مقلوبة']];
+  const names = {
+    mujaddara: say('Mujaddara', 'مجدرة'),
+    mulukhiyah: say('Mulukhiyah', 'ملوخية'),
+    maqluba: say('Maqluba', 'مقلوبة'),
+    mansaf: say('Mansaf', 'منسف'),
+    lentil: say('Lentil soup', 'شوربة عدس'),
+    musakhan: say('Musakhan', 'مسخن'),
+    mahshi: say('Mahshi', 'محشي')
+  };
+  const plan: [number, keyof typeof names][] = [
+    [-3, 'mujaddara'],
+    [-1, 'mulukhiyah'],
+    [0, 'maqluba'],
+    [1, 'mansaf'],
+    [3, 'lentil'],
+    [4, 'musakhan'],
+    [7, 'mahshi'],
+    [9, 'maqluba']
+  ];
   let maqluba = '';
-  for (const [offset, name] of plan) {
-    const id = await planMeal(ctx, addDays(today(), offset), maqluba && name === 'مقلوبة' ? { mealId: maqluba } : { name });
-    if (name === 'منسف') await setPlannedMealDays(ctx, id, 2);
-    if (name === 'مقلوبة' && !maqluba) maqluba = (await db.get<{ meal_id: string }>(`SELECT meal_id FROM meal_plan_entries WHERE id = ?`, [id])).meal_id;
+  for (const [offset, meal] of plan) {
+    const id = await planMeal(ctx, addDays(today(), offset), maqluba && meal === 'maqluba' ? { mealId: maqluba } : { name: names[meal] });
+    if (meal === 'mansaf') await setPlannedMealDays(ctx, id, 2);
+    if (meal === 'maqluba' && !maqluba) maqluba = (await db.get<{ meal_id: string }>(`SELECT meal_id FROM meal_plan_entries WHERE id = ?`, [id])).meal_id;
   }
   await addMealIngredient(ctx, maqluba, { itemId: 'i-rice2', quantity: 3, unit: 'cup' });
   await addMealIngredient(ctx, maqluba, { itemId: 'i-tomato', quantity: 3, unit: 'piece' });
   await addMealIngredient(ctx, maqluba, { itemId: 'i-labneh', quantity: 1, unit: 'kg' });
-  await addMealIngredient(ctx, maqluba, { freeText: 'دجاج', quantity: 1, unit: 'piece' });
-  await addMealIngredient(ctx, maqluba, { freeText: 'بهارات مقلوبة', quantity: 2, unit: 'spoon' });
+  await addMealIngredient(ctx, maqluba, { freeText: say('Chicken', 'دجاج'), quantity: 1, unit: 'piece' });
+  await addMealIngredient(ctx, maqluba, { freeText: say('Maqluba spices', 'بهارات مقلوبة'), quantity: 2, unit: 'spoon' });
   await db.execute(
     `INSERT INTO transactions (id, household_id, type, amount, currency, rate_to_main, amount_main, date, money_category_id, user_id, created_at)
-     VALUES (?, ?, 'income', 650000, 'ILS', 1, 650000, ?, 'mc-راتب', ?, ?)`,
+     VALUES (?, ?, 'income', 650000, 'ILS', 1, 650000, ?, 'mc-salary', ?, ?)`,
     [crypto.randomUUID(), HH, today(), DEMO_USER, now]
   );
 }

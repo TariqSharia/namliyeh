@@ -2,7 +2,7 @@
 
 **A household app for supplies and money, shared by a family on Android and iPhone, in Arabic and English, and fully usable offline.**
 
-**Live app:** <https://namliyeh.pages.dev> · **Stack:** React, TypeScript, Supabase (Postgres), PowerSync · **Status:** live, in daily use by my household
+**Try the demo, no account needed:** <https://namliyeh.pages.dev/demo?lang=en> · **Live app:** <https://namliyeh.pages.dev> · **Stack:** React, TypeScript, Supabase (Postgres), PowerSync · **Status:** live, in daily use by my household
 
 The name comes from the *namliyeh*, the old Palestinian kitchen cupboard with a mesh door that kept food fresh and safe. The app does the same job for a modern home: it knows what is in the house, what is about to expire, what needs buying, and where the money went.
 
@@ -38,6 +38,7 @@ That goal sets the rules for every screen: three big buttons for the daily tasks
 | **To buy** | Items below their minimum, items running low, and anything added by hand. "We bought these" takes the whole list. |
 | **Use soon** | What expires in the next few days, with phone notifications as a reminder. |
 | **Barcode scanning** | Scan a product to add or use it. Shared barcode memory across homes, name suggestions from Open Food Facts, works offline on Android and iPhone. |
+| **Meals** | A calendar of planned meals. Each meal keeps its ingredients, shows what is already at home, and sends what is missing to the shopping list. |
 | **Money** | Income and expenses typed in by hand, in shekel, dinar, dollar or euro, with monthly totals by category and person. No bank or card data, ever. |
 | **Families** | One home per family, joined with an invite code. Several phones stay in sync. |
 | **Install** | A PWA: installs from the browser on Android and iPhone, no app store. Install help is built in, including for in-app browsers. |

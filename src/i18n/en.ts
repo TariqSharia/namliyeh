@@ -339,6 +339,11 @@ export const en = {
   bringBackName: 'Bring back {name}',
   amountOf: 'Amount of {name}',
   unitOf: 'Unit of {name}',
+  tryDemo: 'Look around a sample home first',
+  demoTitle: 'Sample home',
+  demoNote: 'Sample home. Nothing is sent online.',
+  demoLeave: 'Leave the demo',
+  demoLeaveShort: 'Leave',
   tabMoney: 'Money',
   tabSettings: 'Settings'
 };

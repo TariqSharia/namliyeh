@@ -6,6 +6,7 @@ import { signOut } from '../app/session';
 import { updateHousehold, updateProfile } from '../data/actions';
 import { supabase } from '../data/connector';
 import { db } from '../data/db';
+import { DEMO } from '../demoMode';
 import { CURRENCIES, CURRENCY_CODES } from '../data/money';
 import { numberFmt, storeLang, useLang, useT, type Key, type Lang } from '../i18n';
 import { Icon } from '../ui/Icon';
@@ -38,7 +39,7 @@ export function Settings() {
   const [leaving, setLeaving] = useState(false);
 
   const setLang = async (l: Lang) => {
-    storeLang(l);
+    if (!DEMO) storeLang(l);
     await updateProfile(ctx.userId, { language: l });
     void updatePushLanguage(l);
   };
@@ -138,7 +139,7 @@ export function Settings() {
             </li>
           ))}
         </ul>
-        {code ? (
+        {DEMO ? null : code ? (
           <div className="invite">
             <p className="hint">{t('inviteShow')}</p>
             <p className="code" dir="ltr">
@@ -155,7 +156,7 @@ export function Settings() {
         )}
       </section>
 
-      <Reminders />
+      {!DEMO && <Reminders />}
 
       <section className="section">
         <h2 className="section-title">{t('money')}</h2>
@@ -236,8 +237,8 @@ export function Settings() {
         <a href="/terms">{t('termsOfUse')}</a>
       </p>
 
-      <button className="btn danger-ghost wide" onClick={() => setLeaving(true)}>
-        {t('signOut')}
+      <button className="btn danger-ghost wide" onClick={() => (DEMO ? void signOut() : setLeaving(true))}>
+        {DEMO ? t('demoLeave') : t('signOut')}
       </button>
       {leaving && <SignOutSheet onClose={() => setLeaving(false)} />}
       <p className="version">v{__APP_VERSION__}</p>

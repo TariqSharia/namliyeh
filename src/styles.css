@@ -2259,3 +2259,33 @@ input[aria-invalid='true'] {
 .meal-remove {
   margin-block-start: 16px;
 }
+
+/* The demo: a link on the sign-in page, and one quiet line on every screen */
+.demo-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 12px;
+  padding: 0 var(--gutter);
+  background: var(--saffron-soft);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.demo-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
