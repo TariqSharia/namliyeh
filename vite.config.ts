@@ -17,7 +17,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,wasm,woff2,png,svg}'],
         // The encrypted ("mc") SQLite builds are not used; leaving them out halves the first download.
-        globIgnores: ['**/mc-wa-sqlite*'],
+        globIgnores: ['**/mc-wa-sqlite*', 'preview.png'],
         navigateFallback: '/index.html',
         // Real pages, not part of the app: never answer them with the app.
         navigateFallbackDenylist: [/^\/(privacy|terms)(\.html)?$/],
